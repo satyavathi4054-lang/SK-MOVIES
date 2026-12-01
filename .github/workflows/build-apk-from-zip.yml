@@ -1,47 +1,56 @@
-name: Build SK MOVIES APK from uploaded ZIP
+ 
+name: Build SK MOVIES APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [ "main" ]
-    paths:
-      - "SK_MOVIES_GITHUB_APK_BUILD.zip"
-      - ".github/workflows/build-apk-from-zip.yml"
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     permissions:
       contents: read
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract uploaded project ZIP
+      - name: Find and extract ZIP
         run: |
           mkdir -p project
-          unzip -q SK_MOVIES_GITHUB_APK_BUILD.zip -d project
+          ZIP_FILE=$(find . -maxdepth 1 -type f -iname "*.zip" | head -n 1)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ZIP file not found"
+            exit 1
+          fi
+
+          echo "Found: $ZIP_FILE"
+          unzip -q "$ZIP_FILE" -d project
+
           test -f project/android/app/build.gradle.kts
 
-      - name: Set up JDK 17
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle 8.9
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
+      - name: Build APK
         working-directory: project/android
         run: gradle :app:assembleDebug
 
-      - name: Upload APK artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: SK-MOVIES-debug-APK
+          name: SK-MOVIES-APK
           path: project/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 14
